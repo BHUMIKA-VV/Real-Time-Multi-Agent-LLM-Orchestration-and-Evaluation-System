@@ -1,0 +1,16 @@
+flowchart TD
+    U[Client] -->|SSE query| API[FastAPI API]
+    API --> DB[(Postgres)]
+    W[Worker] --> DB
+    W --> ORCH[Orchestrator]
+    ORCH --> D[Decomposition Agent]
+    ORCH --> R[Retrieval Agent]
+    ORCH --> C[Critique Agent]
+    ORCH --> S[Synthesis Agent]
+    ORCH --> CM[Context Budget Manager]
+    R --> T1[Web Search Stub]
+    R --> T2[Structured Lookup]
+    C --> T3[Self Reflection]
+    ORCH --> EV[Evaluation Harness]
+    EV --> MA[Meta Prompt Agent]
+    L[Log Query Interface] --> DB
