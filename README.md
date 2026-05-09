@@ -1,8 +1,6 @@
 # Real-Time Multi-Agent LLM Orchestration and Evaluation System
 
-[![CI](https://github.com/yourusername/yourrepo/actions/workflows/ci.yml/badge.svg)](https://github.com/yourusername/yourrepo/actions/workflows/ci.yml)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
-[![Docker](https://img.shields.io/badge/docker-supported-blue.svg)](https://www.docker.com/)
+
 
 Production-oriented take-home scaffold implementing dynamic multi-agent orchestration, explicit tool failure handling, context budgeting, evaluation, prompt rewrite governance, SSE streaming, and end-to-end observability.
 
