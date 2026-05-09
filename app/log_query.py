@@ -1,10 +1,22 @@
-from fastapi import FastAPI
+import os
+
+from fastapi import FastAPI, HTTPException, Request, status
 from sqlalchemy import desc, select
 
 from app.db import get_session
 from app.models import TraceEvent
 
 app = FastAPI()
+
+ALLOWED_API_KEYS = {key.strip() for key in os.getenv("API_KEYS", "devkey").split(",") if key.strip()}
+
+
+@app.middleware("http")
+async def authenticate_log_ui(request: Request, call_next):
+    api_key = request.headers.get("X-API-Key")
+    if api_key not in ALLOWED_API_KEYS:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing X-API-Key")
+    return await call_next(request)
 
 
 @app.get("/logs/recent")

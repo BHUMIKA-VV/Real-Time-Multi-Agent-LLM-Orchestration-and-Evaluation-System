@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 DATABASE_URL = os.getenv(
-    "DATABASE_URL", "postgresql+psycopg2://postgres:postgres@db:5432/orchestrator"
+    "DATABASE_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/orchestrator"
 )
+
 
 engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, class_=Session)

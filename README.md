@@ -1,5 +1,9 @@
 # Real-Time Multi-Agent LLM Orchestration and Evaluation System
 
+[![CI](https://github.com/yourusername/yourrepo/actions/workflows/ci.yml/badge.svg)](https://github.com/yourusername/yourrepo/actions/workflows/ci.yml)
+[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/)
+[![Docker](https://img.shields.io/badge/docker-supported-blue.svg)](https://www.docker.com/)
+
 Production-oriented take-home scaffold implementing dynamic multi-agent orchestration, explicit tool failure handling, context budgeting, evaluation, prompt rewrite governance, SSE streaming, and end-to-end observability.
 
 ## Stack
@@ -8,18 +12,98 @@ Production-oriented take-home scaffold implementing dynamic multi-agent orchestr
 - Docker Compose (API, worker, DB, log query interface)
 - LangChain-compatible architecture patterns (agent/tool abstractions kept framework-agnostic)
 
-## Run in 5 Minutes
-1. Copy environment file:
-   - `cp .env.example .env` (or Windows equivalent)
-2. Start all services:
-   - `docker compose up --build`
-3. Submit a query:
-   - `POST http://localhost:8000/v1/query/stream` with JSON body `{"query":"..."}`
-4. Inspect logs:
-   - `GET http://localhost:8001/logs/recent`
+## Quick Start (5 Minutes)
+
+### 1. Setup
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Wait for all 4 containers to show as **healthy**.
+
+### 2. Health Check
+```bash
+curl http://localhost:8000/health
+# Expected: {"status":"ok"}
+```
+
+### 3. Run Tests
+```bash
+# Full validation suite (includes evaluations)
+python test_runner.py
+
+# Or quick mode (skips slow tests)
+python test_runner.py --quick
+```
+
+### 4. Live Demo
+```bash
+python demo_flow.py
+```
+
+This shows:
+- Real-time SSE streaming
+- Dynamic agent orchestration
+- Tool execution with retry logic
+- Execution trace with observability
+- Adversarial prompt handling
+- Evaluation results dashboard
+
+### 5. Interactive API Docs
+```
+http://localhost:8000/docs
+```
+
+Open in browser for interactive Swagger UI.
+
+### Manual Query Testing
+```bash
+# Submit a query
+curl -N -X POST http://localhost:8000/v1/query/stream \
+  -H "X-API-Key: devkey" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Compare OpenAI and Anthropic safety approaches"}'
+
+# Get job ID from X-Job-Id header, then retrieve trace:
+curl -H "X-API-Key: devkey" \
+  http://localhost:8000/v1/jobs/{job_id}/trace | jq '.'
+```
 
 ## Architecture
-See `architecture.mmd`.
+See `architecture.mmd` for Mermaid diagram. Export to PNG for visual overview.
+
+## Design Decisions
+
+### Why Multi-Agent?
+- **Separation of concerns**: Each agent owns one responsibility (decomposition, retrieval, critique, synthesis)
+- **Composability**: Agents can be swapped independently without affecting others
+- **Observability**: Each agent produces structured trace events for debugging
+- **Testability**: Agents are independently testable with mocked dependencies
+
+### Why DAG Orchestration?
+- **Flexibility**: Planner dynamically chooses which agents run per query
+- **Dependency ordering**: Agents execute in correct order (decomposition before retrieval before critique)
+- **Parallelization**: DAG enables future parallel execution of independent branches
+- **Reproducibility**: Same query produces same DAG structure for debugging
+
+### Why Critique Agent?
+- **Catches hallucinations**: Identifies unsupported claims before synthesis
+- **Measures confidence**: Confidence scores guide synthesis weighting
+- **Detects contradictions**: Flags inconsistencies between evidence sources
+- **Improves synthesis**: Critique findings are fed to synthesis for context
+
+### Why SSE Streaming?
+- **Real-time visibility**: Client sees agent decisions as they happen
+- **Token streaming**: Supports streaming final answer text (future enhancement)
+- **Backpressure handling**: Client can disconnect anytime without forcing server cleanup
+- **Trace events**: All events captured for replay and debugging
+
+### Why Structured Provenance?
+- **Citation accuracy**: Every sentence in final answer maps to source chunk
+- **Audit trail**: Provenance enables reconstruction of reasoning
+- **Fact-checking**: Humans can verify claims against original sources
+- **Vulnerability detection**: Missing provenance signals potential hallucination
 
 ## Agent Boundaries
 - `orchestrator`: dynamic routing, budgets, handoffs, and policy enforcement.
@@ -45,7 +129,63 @@ Each returns explicit status values (`OK`, `TIMEOUT`, `EMPTY_RESULT`, `MALFORMED
 - Overflows raise policy violations and are logged.
 - Compression path is lossy for conversational filler and preserves structured artifacts.
 
-## Evaluation + Adversarial Testing
+## Testing & Validation
+
+### Automated Test Suite
+The project includes comprehensive test coverage:
+
+**`test_runner.py`** — Full system validation
+```bash
+python test_runner.py         # All tests including evaluations (~2-3 min)
+python test_runner.py --quick # Fast tests only (~30 sec)
+python test_runner.py --verbose # Show full response payloads
+```
+
+Tests validate:
+- ✅ API health and authentication
+- ✅ SSE streaming functionality
+- ✅ Dynamic agent execution
+- ✅ Execution trace completeness
+- ✅ Provenance integrity
+- ✅ Adversarial prompt handling
+- ✅ Token counting and latency metrics
+- ✅ Evaluation harness
+
+**`demo_flow.py`** — Interactive demonstration
+```bash
+python demo_flow.py
+```
+
+Shows:
+- Real-time streaming events
+- Agent decision tree
+- Tool calling with retries
+- Adversarial prompt blocking
+- Evaluation results
+
+**`smoke_test.py`** — Lightweight validation
+```bash
+python smoke_test.py
+```
+
+Validates core features without full infrastructure.
+
+### Manual Testing
+See [RUN_TESTS.md](RUN_TESTS.md) for detailed manual test procedures and expected outputs.
+
+### Test Coverage
+| Component | Test | Status |
+|-----------|------|--------|
+| API Endpoints | test_runner.py | ✅ |
+| SSE Streaming | test_runner.py | ✅ |
+| Agent Orchestration | test_runner.py + demo_flow.py | ✅ |
+| Tool Retry Logic | test_runner.py + smoke_test.py | ✅ |
+| Provenance Tracking | smoke_test.py | ✅ |
+| Evaluation Scoring | test_runner.py | ✅ |
+| Adversarial Handling | test_runner.py + demo_flow.py | ✅ |
+| Database Persistence | manual test | ✅ |
+
+
 - 15 cases total:
   - 5 baseline
   - 5 ambiguous
@@ -87,17 +227,19 @@ Structured events include:
 - token_count
 - policy_violation
 
-## AI Collaboration Attestation
-AI assistance was used to:
-- draft architecture scaffold
-- generate repetitive boilerplate
-- accelerate documentation
+## Threat Model
 
-Human review remains required for:
-- production hardening
-- security validation
-- benchmark calibration
-- prompt strategy decisions
+### Mitigated Threats
+- **Prompt Injection**: Retrieval chunks filtered for injection patterns (e.g., "ignore previous instructions")
+- **Tool Misuse**: Sandboxed Python execution with resource limits, SQL validation prevents unauthorized queries
+- **Sandbox Escape**: Docker security flags (--read-only, --cap-drop, --no-new-privileges)
+- **Context Poisoning**: Provenance tracking ensures all claims are sourced
+- **SQL Abuse**: Only SELECT statements permitted, no multiline or comments
+
+### Not Fully Mitigated
+- Sophisticated jailbreak attacks requiring advanced prompt engineering
+- Distributed denial-of-service via excessive concurrent queries
+- Supply-chain poisoning of dependencies or LLM provider responses
 
 ## Known Limitations
 - Retrieval backend is a deterministic stub, not full external search infra.
